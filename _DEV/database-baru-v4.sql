@@ -18392,12 +18392,13 @@ CREATE TABLE IF NOT EXISTS `user_sessions` (
   KEY `idx_expires_at` (`expires_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
 
--- Dumping data for table db_gereja.user_sessions: ~3 rows (approximately)
+-- Dumping data for table db_gereja.user_sessions: ~4 rows (approximately)
 DELETE FROM `user_sessions`;
 INSERT INTO `user_sessions` (`session_id`, `user_id`, `username`, `role`, `ip_address`, `user_agent`, `payload`, `last_activity`, `created_at`, `expires_at`) VALUES
 	('0f6404d9685ed1b45fa785de888cdd64', 1, 'admin.gereja.katolik.indonesia@gmail.com', 'admin', '192.168.1.240', 'node', NULL, 1793922212, 1793922058, 1793929412),
 	('2b489f7d8a37a535df0c2f1866063a21', 1, 'admin.gereja.katolik.indonesia@gmail.com', 'admin', '192.168.1.240', 'node', NULL, 1793923386, 1793922724, 1793930586),
-	('bd6615e672e2b8e70ac5e5e1e6a5eb4b', 1, 'admin.gereja.katolik.indonesia@gmail.com', 'admin', '192.168.1.240', 'node', NULL, 1793922595, 1793922347, 1793929795);
+	('bd6615e672e2b8e70ac5e5e1e6a5eb4b', 1, 'admin.gereja.katolik.indonesia@gmail.com', 'admin', '192.168.1.240', 'node', NULL, 1793922595, 1793922347, 1793929795),
+	('f47e76385532beb8e45a571953c6e6b3', 1, 'admin.gereja.katolik.indonesia@gmail.com', 'admin', '192.168.1.240', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36', NULL, 1795566057, 1795566053, 1795573257);
 
 -- Dumping structure for table db_gereja.villages
 CREATE TABLE IF NOT EXISTS `villages` (
