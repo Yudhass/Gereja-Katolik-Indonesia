@@ -246,17 +246,20 @@ if ($command === 'make:model') {
     makeSeeder($name);
 } elseif ($command === 'migrate' || $command === 'migrate:up') {
     $runSeed = in_array('-seed', $allArgs) || in_array('--seed', $allArgs);
-    migrateUp($runSeed);
+    $useSql = in_array('-sql', $allArgs) || in_array('--sql', $allArgs);
+    migrateUp($runSeed, $useSql);
 } elseif ($command === 'migrate:rollback' || $command === 'migrate:down') {
     migrateDown();
 } elseif ($command === 'migrate:fresh') {
     $runSeed = in_array('-seed', $allArgs) || in_array('--seed', $allArgs);
     $skipConfirmation = in_array('-y', $allArgs) || in_array('--yes', $allArgs);
-    migrateFresh($runSeed, $skipConfirmation);
+    $useSql = in_array('-sql', $allArgs) || in_array('--sql', $allArgs);
+    migrateFresh($runSeed, $skipConfirmation, $useSql);
 } elseif ($command === 'migrate:list') {
     migrateList();
 } elseif ($command === 'db:seed') {
-    runAllSeeders();
+    $useSql = in_array('-sql', $allArgs) || in_array('--sql', $allArgs);
+    runAllSeeders($useSql);
 } elseif (strpos($command, 'seed:') === 0) {
     $seederName = substr($command, 5);
     runSeeder($seederName);
@@ -611,7 +614,12 @@ function runSeeder($seederName) {
     }
 }
 
-function runAllSeeders() {
+function runAllSeeders($useSql = false) {
+    if ($useSql) {
+        runSqlSeeder();
+        return;
+    }
+
     TerminalStyle::box("DATABASE SEEDING");
     
     // Check if DatabaseSeeder exists
@@ -673,7 +681,198 @@ function getAllSeederFiles() {
     return $seeders;
 }
 
-function migrateUp($runSeed = false) {
+function getSqlSeedFile() {
+    $dataDir = BASE_PATH . '/storage/data';
+    $preferred = $dataDir . '/database-baru-v4.sql';
+
+    if (file_exists($preferred)) {
+        return $preferred;
+    }
+
+    if (!is_dir($dataDir)) {
+        return null;
+    }
+
+    $files = scandir($dataDir);
+    $sqlFiles = array();
+    foreach ($files as $file) {
+        if ($file === '.' || $file === '..') {
+            continue;
+        }
+        if (strtolower(substr($file, -4)) === '.sql') {
+            $sqlFiles[] = $dataDir . '/' . $file;
+        }
+    }
+
+    sort($sqlFiles);
+    if (!empty($sqlFiles)) {
+        return $sqlFiles[0];
+    }
+
+    return null;
+}
+
+function runSqlSeeder() {
+    TerminalStyle::box("SQL DATABASE SEEDING");
+
+    $sqlFile = getSqlSeedFile();
+    if ($sqlFile === null || !file_exists($sqlFile)) {
+        echo TerminalStyle::error("File SQL tidak ditemukan di storage/data") . "\n";
+        echo TerminalStyle::dim("  Letakkan file .sql (contoh: database-baru-v4.sql) di folder storage/data") . "\n\n";
+        exit(1);
+    }
+
+    $fileSize = filesize($sqlFile);
+    $sizeMb = round($fileSize / 1048576, 2);
+    echo TerminalStyle::highlight("Sumber SQL: ") . TerminalStyle::dim($sqlFile) . "\n";
+    echo TerminalStyle::dim("  Ukuran: {$sizeMb} MB") . "\n\n";
+
+    $db = initDatabase();
+
+    // Disable FK checks during import; the dump also manages this, but keep it safe.
+    $db->query("SET FOREIGN_KEY_CHECKS = 0");
+    $db->query("SET SQL_MODE = 'NO_AUTO_VALUE_ON_ZERO'");
+
+    $handle = fopen($sqlFile, 'r');
+    if (!$handle) {
+        echo TerminalStyle::error("Gagal membuka file SQL: {$sqlFile}") . "\n\n";
+        $db->query("SET FOREIGN_KEY_CHECKS = 1");
+        exit(1);
+    }
+
+    $statement = '';
+    $executed = 0;
+    $insertedStatements = 0;
+    $skipped = 0;
+    $inString = false;
+    $stringChar = '';
+    $lineNo = 0;
+
+    echo TerminalStyle::highlight("Mengimpor data SQL secara bertahap...") . "\n\n";
+
+    while (($line = fgets($handle)) !== false) {
+        $lineNo++;
+        $trimLine = trim($line);
+
+        // Skip empty lines and comment-only lines when not inside a statement/string
+        if ($statement === '') {
+            if ($trimLine === '' || strpos($trimLine, '--') === 0 || strpos($trimLine, '#') === 0 || strpos($trimLine, '/*') === 0) {
+                continue;
+            }
+        }
+
+        $statement .= $line;
+
+        // Detect statement end: semicolon at end of trimmed line, not inside string
+        $len = strlen($line);
+        for ($i = 0; $i < $len; $i++) {
+            $ch = $line[$i];
+            if ($inString) {
+                if ($ch === $stringChar) {
+                    // Handle escaped quote by backslash or doubled quote
+                    $prev = ($i > 0) ? $line[$i - 1] : '';
+                    $next = ($i + 1 < $len) ? $line[$i + 1] : '';
+                    if ($prev !== '\\' && $next !== $stringChar) {
+                        $inString = false;
+                        $stringChar = '';
+                    } elseif ($next === $stringChar) {
+                        $i++; // skip doubled quote
+                    }
+                } elseif ($ch === '\\') {
+                    $i++; // skip escaped char
+                }
+                continue;
+            }
+
+            if ($ch === '\'' || $ch === '"') {
+                $inString = true;
+                $stringChar = $ch;
+                continue;
+            }
+        }
+
+        if (!$inString && substr(rtrim($line), -1) === ';') {
+            $sql = trim($statement);
+            $statement = '';
+
+            if ($sql === '' || $sql === ';') {
+                continue;
+            }
+
+            // Strip comments to see if there's executable SQL.
+            // Keep MySQL conditional comments like /*!40101 ... */ executable.
+            $check = preg_replace('/\/\*![0-9]*.*?\*\//s', ' ', $sql);
+            $check = preg_replace('/\/\*.*?\*\//s', '', $check);
+            $check = preg_replace('/^\s*--.*$/m', '', $check);
+            $check = preg_replace('/^\s*#.*$/m', '', $check);
+            $check = trim($check);
+            $hasConditionalComment = preg_match('/\/\*![0-9]*/', $sql);
+            if (($check === '' || $check === ';') && !$hasConditionalComment) {
+                $skipped++;
+                continue;
+            }
+
+            // Skip CREATE DATABASE / USE to stay on configured DB
+            if (preg_match('/^\s*(CREATE\s+DATABASE|USE)\b/i', $check)) {
+                $skipped++;
+                continue;
+            }
+
+            try {
+                $db->query($sql);
+                $executed++;
+
+                if (preg_match('/^\s*INSERT\s+INTO\s+`?([a-zA-Z0-9_]+)`?/i', $check, $m)) {
+                    $insertedStatements++;
+                    $tableName = $m[1];
+                    if ($insertedStatements % 25 === 1) {
+                        echo TerminalStyle::blue("  ⟳ Import: ") . TerminalStyle::dim($tableName) . TerminalStyle::dim(" (statement #{$insertedStatements})") . "\n";
+                    }
+                }
+            } catch (Exception $e) {
+                $skipped++;
+                $msg = $e->getMessage();
+                if (strlen($msg) > 160) {
+                    $msg = substr($msg, 0, 160) . '...';
+                }
+                echo TerminalStyle::warning("Skipped statement at line {$lineNo}: {$msg}") . "\n";
+            }
+        }
+    }
+
+    fclose($handle);
+
+    // Execute any remaining statement
+    $sql = trim($statement);
+    if ($sql !== '' && $sql !== ';') {
+        try {
+            $db->query($sql);
+            $executed++;
+        } catch (Exception $e) {
+            $skipped++;
+        }
+    }
+
+    $db->query("SET FOREIGN_KEY_CHECKS = 1");
+
+    echo "\n";
+    TerminalStyle::separator();
+    $icon = TerminalStyle::supportsColor() ? TerminalStyle::ICON_CHECK : "+";
+    echo TerminalStyle::green("  {$icon} SQL seed selesai: {$executed} statement dieksekusi, {$skipped} dilewati") . "\n";
+    echo TerminalStyle::dim("  Insert statements: {$insertedStatements}") . "\n\n";
+
+    return $executed;
+}
+
+function migrateUp($runSeed = false, $useSql = false) {
+    if ($useSql) {
+        if ($runSeed) {
+            runSqlSeeder();
+            return;
+        }
+        echo TerminalStyle::warning("Flag --sql hanya dipakai bersama --seed") . "\n\n";
+    }
+
     TerminalStyle::box("DATABASE MIGRATION");
     
     $db = initDatabase();
@@ -682,7 +881,7 @@ function migrateUp($runSeed = false) {
     if (empty($migrations)) {
         echo TerminalStyle::info("Nothing to migrate") . "\n\n";
         if ($runSeed) {
-            runAllSeeders();
+            runAllSeeders($useSql);
         }
         return;
     }
@@ -729,7 +928,7 @@ function migrateUp($runSeed = false) {
     echo TerminalStyle::green("  {$icon} Completed: {$count} migration(s) successfully migrated!") . "\n\n";
     
     if ($runSeed) {
-        runAllSeeders();
+        runAllSeeders($useSql);
     }
 }
 
@@ -770,8 +969,12 @@ function migrateDown() {
     }
 }
 
-function migrateFresh($runSeed = false, $skipConfirmation = false) {
+function migrateFresh($runSeed = false, $skipConfirmation = false, $useSql = false) {
     TerminalStyle::box("FRESH MIGRATION");
+
+    if ($useSql && !$runSeed) {
+        echo TerminalStyle::warning("Flag --sql hanya dipakai bersama --seed. Lanjutkan migrate:fresh biasa.") . "\n\n";
+    }
     
     $db = initDatabase();
     
@@ -823,7 +1026,7 @@ function migrateFresh($runSeed = false, $skipConfirmation = false) {
     echo "\n";
     TerminalStyle::separator();
     echo "\n";
-    migrateUp($runSeed);
+    migrateUp($runSeed, $useSql);
 }
 
 function migrateList() {
@@ -1282,6 +1485,7 @@ function showHelp() {
     echo TerminalStyle::highlight("  migrate:fresh -y") . "              " . TerminalStyle::dim("Fresh migrations (skip confirmation)") . "\n";
     echo TerminalStyle::highlight("  migrate:fresh --seed") . "          " . TerminalStyle::dim("Fresh migrations & seeders") . "\n";
     echo TerminalStyle::highlight("  migrate:fresh -y --seed") . "       " . TerminalStyle::dim("Fresh with seeders (skip confirmation)") . "\n";
+    echo TerminalStyle::highlight("  migrate:fresh -y --seed --sql") . " " . TerminalStyle::dim("Fresh & import SQL dump (storage/data)") . "\n";
     echo TerminalStyle::highlight("  migrate:list") . "                  " . TerminalStyle::dim("List all migrations status") . "\n";
     echo TerminalStyle::highlight("  migrate:<filename>") . "            " . TerminalStyle::dim("Run specific migration") . "\n";
     echo "\n";
@@ -1291,6 +1495,7 @@ function showHelp() {
     echo TerminalStyle::green("  {$seedIcon} Seeder Commands") . "\n";
     TerminalStyle::separator(60);
     echo TerminalStyle::highlight("  db:seed") . "                       " . TerminalStyle::dim("Run all seeders") . "\n";
+    echo TerminalStyle::highlight("  db:seed --sql") . "                 " . TerminalStyle::dim("Import SQL dump from storage/data") . "\n";
     echo TerminalStyle::highlight("  seed:<name>") . "                   " . TerminalStyle::dim("Run specific seeder") . "\n";
     echo "\n";
     
@@ -1310,10 +1515,14 @@ function showHelp() {
     echo TerminalStyle::yellow("  php mvc migrate:fresh -y") . "\n\n";
     echo TerminalStyle::dim("  # Fresh migration with seeders (skip confirmation)") . "\n";
     echo TerminalStyle::yellow("  php mvc migrate:fresh -y --seed") . "\n\n";
+    echo TerminalStyle::dim("  # Fresh migration + import SQL dump (storage/data/database-baru-v4.sql)") . "\n";
+    echo TerminalStyle::yellow("  php mvc migrate:fresh -y --seed --sql") . "\n\n";
     echo TerminalStyle::dim("  # Create seeder") . "\n";
     echo TerminalStyle::yellow("  php mvc make:seeder UserSeeder") . "\n\n";
     echo TerminalStyle::dim("  # Run all seeders") . "\n";
     echo TerminalStyle::yellow("  php mvc db:seed") . "\n\n";
+    echo TerminalStyle::dim("  # Import SQL dump from storage/data") . "\n";
+    echo TerminalStyle::yellow("  php mvc db:seed --sql") . "\n\n";
     echo TerminalStyle::dim("  # Run specific seeder") . "\n";
     echo TerminalStyle::yellow("  php mvc seed:UserSeeder") . "\n\n";
     echo TerminalStyle::dim("  # Run specific migration") . "\n";

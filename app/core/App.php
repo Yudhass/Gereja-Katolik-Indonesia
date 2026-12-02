@@ -239,17 +239,21 @@ class App
                 return;
             }
 
-            // Jika rute tidak ditemukan
-            $this->showErrorPage(array(
-                'errorTitle' => 'Route Not Found',
-                'errorType' => '404 - Not Found',
-                'errorMessage' => "No route found for {$method} {$requestUri}",
-                'errorFile' => __FILE__,
-                'errorLine' => __LINE__,
-                'method' => $method,
-                'uri' => $requestUri,
-                'stackTrace' => debug_backtrace()
-            ));
+            // Jika rute tidak ditemukan, tampilkan halaman 404
+            if (ob_get_level() > 0) {
+                ob_end_clean();
+            }
+
+            http_response_code(404);
+
+            $errorView = dirname(__FILE__) . '/../views/errors/404.php';
+            if (file_exists($errorView)) {
+                require $errorView;
+            } else {
+                echo '404 - Halaman tidak ditemukan';
+            }
+
+            exit;
             
         } catch (Exception $e) {
             $this->handleException($e);

@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Shell(Select-String:*)",
+      "Shell(Select-Object:*)",
+      "Shell(ForEach-Object:*)",
+      "Shell(+:*)"
+    ],
+    "deny": [],
+    "defaultMode": "default"
+  }
+}

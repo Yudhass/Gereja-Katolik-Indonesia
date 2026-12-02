@@ -24,9 +24,9 @@ const mysql = require("mysql2/promise");
 // ---------------------------------------------------------------------------
 // Konfigurasi
 // ---------------------------------------------------------------------------
-const BASE_URL = process.env.BASE_URL || "http://192.168.1.240/Gereja-Katolik-Indonesia";
+const BASE_URL = process.env.BASE_URL || "https://infogereja.my.id";
 const EMAIL = process.env.GEREJA_EMAIL || "admin.gereja.katolik.indonesia@gmail.com";
-const PASSWORD = process.env.GEREJA_PASSWORD || "Admin123_@";
+const PASSWORD = process.env.GEREJA_PASSWORD || "Fxbimayp123_@";
 
 const LOG_PATH = path.join(__dirname, "log.txt");
 
