@@ -145,16 +145,18 @@ class HomeController extends Controller
         echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
         echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
 
+        $today = date('Y-m-d');
         $staticPages = array(
-            array('loc' => BASEURL, 'priority' => '1.0', 'changefreq' => 'daily'),
-            array('loc' => BASEURL . 'cari', 'priority' => '0.8', 'changefreq' => 'weekly'),
-            array('loc' => BASEURL . 'jadwal', 'priority' => '0.9', 'changefreq' => 'daily'),
-            array('loc' => BASEURL . 'maps', 'priority' => '0.8', 'changefreq' => 'weekly'),
+            array('loc' => BASEURL, 'priority' => '1.0', 'changefreq' => 'daily', 'lastmod' => $today),
+            array('loc' => BASEURL . 'cari', 'priority' => '0.8', 'changefreq' => 'weekly', 'lastmod' => $today),
+            array('loc' => BASEURL . 'jadwal', 'priority' => '0.9', 'changefreq' => 'daily', 'lastmod' => $today),
+            array('loc' => BASEURL . 'maps', 'priority' => '0.8', 'changefreq' => 'weekly', 'lastmod' => $today),
         );
 
         foreach ($staticPages as $page) {
             echo "  <url>\n";
             echo "    <loc>" . htmlspecialchars($page['loc'], ENT_XML1, 'UTF-8') . "</loc>\n";
+            echo "    <lastmod>" . $page['lastmod'] . "</lastmod>\n";
             echo "    <changefreq>" . $page['changefreq'] . "</changefreq>\n";
             echo "    <priority>" . $page['priority'] . "</priority>\n";
             echo "  </url>\n";
@@ -163,7 +165,7 @@ class HomeController extends Controller
         foreach ($rows as $g) {
             $slugOrId = !empty($g->slug) ? $g->slug : $g->id;
             $loc = BASEURL . 'gereja/' . rawurlencode($slugOrId);
-            $lastmod = !empty($g->updated_at) ? date('Y-m-d', strtotime($g->updated_at)) : date('Y-m-d');
+            $lastmod = !empty($g->updated_at) ? date('Y-m-d', strtotime($g->updated_at)) : $today;
             echo "  <url>\n";
             echo "    <loc>" . htmlspecialchars($loc, ENT_XML1, 'UTF-8') . "</loc>\n";
             echo "    <lastmod>" . $lastmod . "</lastmod>\n";
@@ -173,6 +175,21 @@ class HomeController extends Controller
         }
 
         echo '</urlset>';
+        exit;
+    }
+
+    public function robots()
+    {
+        header('Content-Type: text/plain; charset=utf-8');
+        echo "User-agent: *\n";
+        echo "Allow: /\n";
+        echo "Disallow: /admin/\n";
+        echo "Disallow: /login\n";
+        echo "Disallow: /register\n";
+        echo "Disallow: /logout\n";
+        echo "Disallow: /saran/\n";
+        echo "\n";
+        echo "Sitemap: " . BASEURL . "sitemap.xml\n";
         exit;
     }
 }

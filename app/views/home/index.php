@@ -18,6 +18,18 @@ $homeSeoDesc = $regionLabel
     ? 'Temukan ' . (int)$totalGereja . ' gereja Katolik di ' . decode_text($regionLabel) . ' lengkap dengan alamat paroki, kontak, peta lokasi, dan jadwal misa terbaru.'
     : 'Direktori lengkap ' . (int)$totalGereja . ' gereja Katolik di seluruh Indonesia. Cari lokasi gereja terdekat, peta interaktif, dan jadwal misa harian maupun mingguan.';
 $homeCanonical = BASEURL . ($currentPage > 1 && !$hasAnyFilter ? '?page=' . (int)$currentPage : '');
+$homeItemList = array();
+$homePos = 1;
+foreach ($gerejaList as $gHome) {
+    $homeSlug = !empty($gHome->slug) ? $gHome->slug : $gHome->id;
+    $homeItemList[] = array(
+        '@type' => 'ListItem',
+        'position' => $homePos++,
+        'name' => decode_text($gHome->nama_gereja),
+        'url' => BASEURL . 'gereja/' . rawurlencode($homeSlug),
+    );
+}
+
 $homeSeo = array(
     'title' => $homeSeoTitle,
     'description' => $homeSeoDesc,
@@ -33,6 +45,7 @@ $homeSeo = array(
             'name' => 'Info Gereja',
             'alternateName' => 'Direktori Gereja Katolik Indonesia',
             'url' => BASEURL,
+            'inLanguage' => 'id-ID',
             'potentialAction' => array(
                 '@type' => 'SearchAction',
                 'target' => BASEURL . 'cari?q={search_term_string}',
@@ -48,6 +61,14 @@ $homeSeo = array(
         ),
     ),
 );
+if (!$hasAnyFilter && !empty($homeItemList)) {
+    $homeSeo['schema'][] = array(
+        '@context' => 'https://schema.org',
+        '@type' => 'ItemList',
+        'name' => 'Daftar Gereja Katolik Indonesia',
+        'itemListElement' => $homeItemList,
+    );
+}
 ?>
 <?php $this->view('layouts/guest_openTag', array('title' => $title, 'seo' => $homeSeo)); ?>
 <?php

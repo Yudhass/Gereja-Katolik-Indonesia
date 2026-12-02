@@ -488,6 +488,9 @@ $mapScripts = '<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></s
 $mapScripts .= '<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>';
 $mapScripts .= '<script>
 var BASEURL = "' . $BASEURL_JS . '";
+if (window.location.protocol === "https:" && BASEURL.indexOf("http://") === 0) {
+    BASEURL = BASEURL.replace("http://", "https://");
+}
 var HARI_URUT = ["Senin","Selasa","Rabu","Kamis","Jumat","Sabtu","Minggu","Spesial"];
 
 var map = L.map("map", {
@@ -717,7 +720,7 @@ function applyFilter() {
     if (n) params.set("nama_gereja", n);
     if (j) params.set("jam_dari", j);
     var qs = params.toString();
-    var newUrl = BASEURL + "maps" + (qs ? "?" + qs : "");
+    var newUrl = window.location.pathname + (qs ? "?" + qs : "");
     window.history.replaceState(null, "", newUrl);
 }
 

@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
     <title>404 - Halaman Tidak Ditemukan | Info Gereja</title>
     <link rel="icon" href="<?= BASEURL; ?>assets/images/logo/logo.webp" type="image/webp">
     <link rel="preconnect" href="https://fonts.googleapis.com">

@@ -65,6 +65,9 @@ if (!function_exists('dd')) {
 if (!function_exists('Show404')) {
     function Show404($messages = null)
     {
+        if (!headers_sent()) {
+            http_response_code(404);
+        }
         // load view error 404
         $errorView = dirname(__FILE__) . '/../views/errors/404.php';
         if (file_exists($errorView)) {
@@ -79,6 +82,7 @@ if (!function_exists('Show404')) {
             }
             echo '</body></html>';
         }
+        exit;
     }
 }
 

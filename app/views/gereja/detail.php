@@ -42,7 +42,8 @@ if (!empty($socialList)) {
 
 $churchSchema = array(
     '@context' => 'https://schema.org',
-    '@type' => 'CatholicChurch',
+    '@type' => array('CatholicChurch', 'PlaceOfWorship'),
+    '@id' => $canonicalUrl . '#gereja',
     'name' => $cleanNama,
     'url' => $canonicalUrl,
     'description' => !empty($gereja->deskripsi) ? decode_text($gereja->deskripsi) : $detailSeoDesc,
@@ -68,6 +69,74 @@ if ($mapLat != 0.0 || $mapLng != 0.0) {
 }
 if (!empty($sameAsLinks)) $churchSchema['sameAs'] = $sameAsLinks;
 
+$eventSchemas = array();
+$hariToSchemaDay = array(
+    'Senin' => 'Monday',
+    'Selasa' => 'Tuesday',
+    'Rabu' => 'Wednesday',
+    'Kamis' => 'Thursday',
+    'Jumat' => 'Friday',
+    'Sabtu' => 'Saturday',
+    'Minggu' => 'Sunday',
+);
+$seenEventKeys = array();
+if (!empty($jadwalList)) {
+    foreach ($jadwalList as $jEvent) {
+        if (empty($jEvent->waktu_mulai) || empty($jEvent->hari)) continue;
+        $eventKey = $jEvent->hari . '|' . $jEvent->waktu_mulai . '|' . $jEvent->kategori;
+        if (isset($seenEventKeys[$eventKey])) continue;
+        $seenEventKeys[$eventKey] = true;
+
+        $startTime = date('H:i:s', strtotime($jEvent->waktu_mulai));
+        $endTime = date('H:i:s', strtotime($jEvent->waktu_mulai . ' +1 hour'));
+        $eventName = 'Misa ' . $jEvent->kategori . ' - ' . $cleanNama;
+
+        $eventSchema = array(
+            '@context' => 'https://schema.org',
+            '@type' => 'Event',
+            'name' => $eventName,
+            'description' => 'Jadwal misa ' . strtolower($jEvent->kategori) . ' di ' . $cleanNama . ($cleanLokasi ? ', ' . $cleanLokasi : '') . '.',
+            'eventAttendanceMode' => 'https://schema.org/OfflineEventAttendanceMode',
+            'eventStatus' => 'https://schema.org/EventScheduled',
+            'inLanguage' => 'id-ID',
+            'location' => array(
+                '@type' => 'Place',
+                'name' => $cleanNama,
+                'address' => array(
+                    '@type' => 'PostalAddress',
+                    'streetAddress' => $cleanAlamat,
+                    'addressLocality' => decode_text($gereja->kabupaten_kota),
+                    'addressRegion' => decode_text($gereja->provinsi),
+                    'addressCountry' => 'ID',
+                ),
+            ),
+            'organizer' => array(
+                '@type' => 'Organization',
+                'name' => $cleanNama,
+                'url' => $canonicalUrl,
+            ),
+        );
+
+        if (!empty($jEvent->tanggal)) {
+            $eventSchema['startDate'] = date('Y-m-d', strtotime($jEvent->tanggal)) . 'T' . $startTime . '+07:00';
+            $eventSchema['endDate'] = date('Y-m-d', strtotime($jEvent->tanggal)) . 'T' . $endTime . '+07:00';
+        } elseif (isset($hariToSchemaDay[$jEvent->hari])) {
+            $eventSchema['eventSchedule'] = array(
+                '@type' => 'Schedule',
+                'byDay' => 'https://schema.org/' . $hariToSchemaDay[$jEvent->hari],
+                'startTime' => $startTime,
+                'endTime' => $endTime,
+                'scheduleTimezone' => 'Asia/Jakarta',
+            );
+        } else {
+            continue;
+        }
+
+        if ($firstPhoto) $eventSchema['image'] = array($firstPhoto);
+        $eventSchemas[] = $eventSchema;
+    }
+}
+
 $detailBreadcrumbSchema = array(
     '@context' => 'https://schema.org',
     '@type' => 'BreadcrumbList',
@@ -77,6 +146,11 @@ $detailBreadcrumbSchema = array(
     ),
 );
 
+$detailSchema = array($churchSchema, $detailBreadcrumbSchema);
+foreach ($eventSchemas as $evSchema) {
+    $detailSchema[] = $evSchema;
+}
+
 $detailSeo = array(
     'title' => $detailSeoTitle,
     'description' => $detailSeoDesc,
@@ -85,7 +159,7 @@ $detailSeo = array(
     'og_type' => 'place',
     'image' => $firstPhoto,
     'image_alt' => $cleanNama,
-    'schema' => array($churchSchema, $detailBreadcrumbSchema),
+    'schema' => $detailSchema,
 );
 ?>
 <?php $this->view('layouts/guest_openTag', array(
@@ -426,6 +500,11 @@ $detailSeo = array(
                 <div class="detail-card-head">
                     <h2 id="infoHeading"><i class="bx bx-info-circle" aria-hidden="true"></i>Informasi Gereja</h2>
                 </div>
+                <nav aria-label="Breadcrumb" style="padding:0 1.15rem; font-size:0.82rem; color:var(--ink-muted);">
+                    <a href="<?= BASEURL; ?>" style="color:inherit; text-decoration:none;">Beranda</a>
+                    <span aria-hidden="true"> / </span>
+                    <span><?= e_text($gereja->nama_gereja); ?></span>
+                </nav>
                 <div class="detail-card-body">
                     <div class="detail-meta-grid">
                         <div class="detail-meta-item is-full">

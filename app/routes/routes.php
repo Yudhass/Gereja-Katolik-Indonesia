@@ -2,6 +2,7 @@
 
 $router->get('/', 'HomeController@index');
 $router->get('/sitemap.xml', 'HomeController@sitemap');
+$router->get('/robots.txt', 'HomeController@robots');
 
 $router->get('/gereja/{slug}', 'GerejaController@detail');
 $router->get('/cari', 'CariController@index');

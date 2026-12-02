@@ -1,4 +1,12 @@
-<?php $this->view('layouts/guest_openTag', array('title' => $title)); ?>
+<?php
+$saranSeo = array(
+    'title' => 'Laporkan Koreksi Jadwal — ' . decode_text($gereja->nama_gereja) . ' | Info Gereja',
+    'description' => 'Kirim saran koreksi jadwal misa untuk ' . decode_text($gereja->nama_gereja) . '.',
+    'canonical' => BASEURL . 'saran/' . rawurlencode(!empty($gereja->slug) ? $gereja->slug : $gereja->id),
+    'robots' => 'noindex, nofollow',
+);
+?>
+<?php $this->view('layouts/guest_openTag', array('title' => $title, 'seo' => $saranSeo)); ?>
 <?php
 $detailUrl = BASEURL . 'gereja/' . htmlspecialchars($gereja->slug ? $gereja->slug : $gereja->id);
 $flash = function_exists('getFlashMessage') ? getFlashMessage() : null;

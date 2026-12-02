@@ -42,14 +42,28 @@ define('FOLDER_PROJECT', env('FOLDER_PROJECT', 'MVC-PHP-5-TEMPLATE'));
 $baseUrl = env('BASE_URL', '');
 if (empty($baseUrl)) {
     $protocol = 'http';
-    if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
-        $protocol = 'https';
-    } elseif (!empty($_SERVER['REQUEST_SCHEME'])) {
-        $protocol = $_SERVER['REQUEST_SCHEME'];
-    } elseif (!empty($_SERVER['HTTP_X_FORWARDED_PROTO'])) {
-        $protocol = $_SERVER['HTTP_X_FORWARDED_PROTO'];
+    $forwardedProto = '';
+    if (!empty($_SERVER['HTTP_X_FORWARDED_PROTO'])) {
+        $protoParts = explode(',', $_SERVER['HTTP_X_FORWARDED_PROTO']);
+        $forwardedProto = strtolower(trim($protoParts[0]));
+    } elseif (!empty($_SERVER['HTTP_X_FORWARDED_SSL']) && $_SERVER['HTTP_X_FORWARDED_SSL'] === 'on') {
+        $forwardedProto = 'https';
     }
+    if ($forwardedProto === 'https') {
+        $protocol = 'https';
+    } elseif (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
+        $protocol = 'https';
+    } elseif (!empty($_SERVER['REQUEST_SCHEME']) && $_SERVER['REQUEST_SCHEME'] === 'https') {
+        $protocol = 'https';
+    } elseif (!empty($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443) {
+        $protocol = 'https';
+    }
+
     $host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : 'localhost';
+    if (!empty($_SERVER['HTTP_X_FORWARDED_HOST'])) {
+        $hostParts = explode(',', $_SERVER['HTTP_X_FORWARDED_HOST']);
+        $host = trim($hostParts[0]);
+    }
     $docRoot = str_replace('\\', '/', isset($_SERVER['DOCUMENT_ROOT']) ? $_SERVER['DOCUMENT_ROOT'] : '');
     $scriptFile = str_replace('\\', '/', isset($_SERVER['SCRIPT_FILENAME']) ? $_SERVER['SCRIPT_FILENAME'] : '');
     $basePath = '';
