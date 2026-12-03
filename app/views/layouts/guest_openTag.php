@@ -60,7 +60,7 @@ $seoSchema = !empty($seo['schema']) && is_array($seo['schema']) ? $seo['schema']
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="<?= BASEURL; ?>assets/css/bootstrap.min.css" rel="stylesheet">
     <link href="<?= BASEURL; ?>assets/css/icons.css" rel="stylesheet">
-    <link href="<?= BASEURL; ?>assets/css/guest.css?v=20261124" rel="stylesheet">
+    <link href="<?= BASEURL; ?>assets/css/guest.css" rel="stylesheet">
     <?php if (isset($css)): foreach ($css as $csss): ?>
         <link rel="stylesheet" href="<?= (strpos($csss, 'http://') === 0 || strpos($csss, 'https://') === 0) ? $csss : (BASEURL . $csss); ?>">
     <?php endforeach; endif; ?>

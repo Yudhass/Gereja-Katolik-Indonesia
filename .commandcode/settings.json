@@ -4,7 +4,8 @@
       "Shell(Select-String:*)",
       "Shell(Select-Object:*)",
       "Shell(ForEach-Object:*)",
-      "Shell(+:*)"
+      "Shell(+:*)",
+      "Shell(findstr:*)"
     ],
     "deny": [],
     "defaultMode": "default"

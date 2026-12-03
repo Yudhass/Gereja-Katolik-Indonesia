@@ -11,7 +11,7 @@
     <link href="<?= BASEURL; ?>assets/css/bootstrap.min.css" rel="stylesheet">
     <link href="<?= BASEURL; ?>assets/css/icons.css" rel="stylesheet">
     <link href="<?= BASEURL; ?>assets/plugins/notifications/css/lobibox.min.css" rel="stylesheet">
-    <link href="<?= BASEURL; ?>assets/css/guest.css?v=20261124" rel="stylesheet">
+    <link href="<?= BASEURL; ?>assets/css/guest.css" rel="stylesheet">
     <title>Daftar Admin - Info Gereja</title>
     <style>
         body {
